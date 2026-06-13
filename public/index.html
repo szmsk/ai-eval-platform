@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Eval Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧪</text></svg>">
+</head>
+<body>
+
+<header>
+  <div class="hdr">
+    <div class="logo">
+      <span class="logo-icon">🧪</span>
+      <div>
+        <div class="logo-name">AI Evaluation Platform</div>
+        <div class="logo-sub">LLM-as-Judge · Regression Detection · Prompt Versioning</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <div class="badge-row">
+        <span class="badge">5 Tools</span>
+        <span class="badge accent">LLM-as-Judge</span>
+        <span class="badge">Regression Alerts</span>
+      </div>
+      <a href="https://github.com/szmsk/ai-eval-platform" target="_blank" class="gh-btn">GitHub ↗</a>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+
+    <div class="card">
+      <div class="card-label">API KEY</div>
+      <div class="key-row">
+        <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off">
+        <button class="eye-btn" onclick="toggleKey()">👁</button>
+      </div>
+      <div class="key-hint"><a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">EVALUATION PIPELINE</div>
+      <div class="pipe-list">
+        <div class="pipe-item" id="pipe-1"><span class="pi">▶</span><div><div class="pn">run_benchmark</div><div class="pd">Execute prompt on test cases</div></div><span class="ps" id="ps-1"></span></div>
+        <div class="pa">↓</div>
+        <div class="pipe-item" id="pipe-2"><span class="pi">⚖</span><div><div class="pn">evaluate_outputs</div><div class="pd">LLM-as-Judge scoring</div></div><span class="ps" id="ps-2"></span></div>
+        <div class="pa">↓</div>
+        <div class="pipe-item" id="pipe-3"><span class="pi">📉</span><div><div class="pn">detect_regressions</div><div class="pd">Compare vs baseline</div></div><span class="ps" id="ps-3"></span></div>
+        <div class="pa">↓</div>
+        <div class="pipe-item" id="pipe-4"><span class="pi">📄</span><div><div class="pn">generate_report</div><div class="pd">Actionable recommendations</div></div><span class="ps" id="ps-4"></span></div>
+        <div class="pa">↓</div>
+        <div class="pipe-item" id="pipe-5"><span class="pi">💾</span><div><div class="pn">save_benchmark</div><div class="pd">Persist to database</div></div><span class="ps" id="ps-5"></span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">LOAD EXAMPLE</div>
+      <div class="ex-list">
+        <button class="ex-btn" onclick="loadExample('tone')">🎭 Email Tone Classifier</button>
+        <button class="ex-btn" onclick="loadExample('sql')">🗄 SQL Validator</button>
+        <button class="ex-btn" onclick="loadExample('summary')">📝 Summarizer</button>
+        <button class="ex-btn" onclick="loadExample('sentiment')">😊 Sentiment Analysis</button>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="main-panel">
+
+    <div class="tabs">
+      <button class="tab active" data-tab="run" onclick="switchTab('run',this)">🧪 Run Evaluation</button>
+      <button class="tab" data-tab="benchmarks" onclick="switchTab('benchmarks',this)">📊 Benchmarks</button>
+      <button class="tab" data-tab="stats" onclick="switchTab('stats',this)">📈 Stats</button>
+    </div>
+
+    <!-- ── Run tab ── -->
+    <div class="tab-content active" id="tab-run">
+      <div class="run-layout">
+
+        <!-- Config -->
+        <div class="config-col">
+          <div class="col-hdr">⚙ Configuration</div>
+
+          <div class="field">
+            <label>Benchmark Name</label>
+            <input type="text" id="benchName" placeholder="e.g. Email Tone Classifier v2">
+          </div>
+
+          <div class="field">
+            <label>Model</label>
+            <select id="modelSelect">
+              <option value="claude-sonnet-4-20250514">Claude Sonnet 4</option>
+              <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Prompt Template <span class="hint">use {{variable}} for inputs</span></label>
+            <textarea id="promptInput" rows="7"
+              placeholder="Classify the sentiment of: {{text}}\nRespond with: Positive, Negative, or Neutral"></textarea>
+          </div>
+
+          <div class="field">
+            <label>Test Cases <span class="hint">JSON array — [{input, expected}]</span></label>
+            <textarea id="testCases" rows="10"
+              placeholder='[
+  {"input": "I love this product!", "expected": "Positive"},
+  {"input": "This is terrible.", "expected": "Negative"},
+  {"input": "It works fine.", "expected": "Neutral"}
+]'></textarea>
+          </div>
+
+          <div id="tcCount" class="tc-count">0 test cases</div>
+          <div id="runError" class="err-box" style="display:none"></div>
+
+          <button class="run-btn" id="runBtn" onclick="runEval()">
+            <span id="runBtnTxt">🧪 Run Evaluation</span>
+          </button>
+        </div>
+
+        <!-- Results -->
+        <div class="results-col" id="resultsCol">
+          <div class="welcome-state" id="welcomeState">
+            <div style="font-size:48px;margin-bottom:14px">🧪</div>
+            <div style="font-size:16px;font-weight:600;margin-bottom:8px">AI Evaluation Platform</div>
+            <div style="font-size:12.5px;color:var(--text3);max-width:360px;line-height:1.75">
+              Configure a prompt, add test cases, and run the evaluation pipeline. The LLM-as-Judge agent will score each output and detect regressions.
+            </div>
+            <div class="welcome-grid">
+              <div class="wg-item"><span>⚖</span><div><b>LLM-as-Judge</b><br>Accuracy · Completeness · Hallucination</div></div>
+              <div class="wg-item"><span>📉</span><div><b>Regression Detection</b><br>Auto-compare vs previous version</div></div>
+              <div class="wg-item"><span>📊</span><div><b>Score Trends</b><br>Track quality over time</div></div>
+              <div class="wg-item"><span>💡</span><div><b>Recommendations</b><br>Actionable prompt improvements</div></div>
+            </div>
+          </div>
+          <div id="resultsArea" style="display:none"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── Benchmarks tab ── -->
+    <div class="tab-content" id="tab-benchmarks">
+      <div class="bench-panel" id="benchPanel"></div>
+    </div>
+
+    <!-- ── Stats tab ── -->
+    <div class="tab-content" id="tab-stats">
+      <div class="stats-panel" id="statsPanel"></div>
+    </div>
+
+  </main>
+</div>
+
+<footer>
+  Built by <strong>Szymon Kloskowski</strong> ·
+  <a href="https://github.com/szmsk" target="_blank">github.com/szmsk</a> ·
+  LLM-as-Judge · Regression Detection · Claude Tool Calling · Chart.js
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
